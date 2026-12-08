@@ -1,0 +1,6 @@
+# ビルド成果物
+AI残量.app/
+*.zip
+.build/
+.swiftpm/
+.DS_Store
