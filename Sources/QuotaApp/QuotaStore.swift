@@ -25,6 +25,7 @@ import QuotaCore
             if FileManager.default.fileExists(atPath: config.path) {
                 projects = try JSONDecoder().decode([APIProject].self, from: Data(contentsOf: config))
             }
+            snapshot.normalizeProviders()
             try server.setSnapshot(snapshot)
             server.onClaude = { [weak self] data in
                 Task { @MainActor in
@@ -59,7 +60,7 @@ import QuotaCore
         defer { isRefreshing = false }
         let registered = projects
         // CLIを同時起動せず、一時的なCPU・メモリ負荷を抑えつつ完了ごとに表示する。
-        for id in ["agy", "codex"] {
+        for id in ["agy", "codex", "claude"] {
             do { apply(id: id, windows: try await Providers.fetch(id), error: nil) }
             catch { apply(id: id, windows: nil, error: error.localizedDescription) }
         }
@@ -82,7 +83,7 @@ import QuotaCore
     }
 
     func addProject(_ project: APIProject) throws {
-        guard APIProject.isValidProjectID(project.projectID), APIProject.isValidModel(project.model) else {
+        guard project.canRegister else {
             throw QuotaError.message("プロジェクトIDまたはモデルIDの形式を確認してください")
         }
         guard !projects.contains(where: { $0.id == project.id }) else { throw QuotaError.message("このプロジェクトとモデルは登録済みです") }
@@ -90,7 +91,7 @@ import QuotaCore
         try save(next, to: "projects.json")
         projects = next
         snapshot.providers.append(.init(id: "api:" + project.id, name: project.name.isEmpty ? "Gemini API" : project.name,
-                                        subtitle: "\(project.projectID) / \(project.model)", message: "取得待ち"))
+                                        subtitle: "\(project.projectID) / \(project.model.isEmpty ? "モデル自動検出" : project.model)", message: "取得待ち"))
         publish()
         Task { await refresh() }
     }

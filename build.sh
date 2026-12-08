@@ -2,12 +2,13 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 BUILD="${AIQUOTA_BUILD_DIR:-/Volumes/suneast/CodexBuild/AIQuotaWidget}"
-if [[ ! -d /Volumes/suneast && -z "${AIQUOTA_BUILD_DIR:-}" ]]; then
+if [[ ! -w /Volumes/suneast && -z "${AIQUOTA_BUILD_DIR:-}" ]]; then
   BUILD="${TMPDIR:-/tmp}/AIQuotaWidget-build"
 fi
 APP="$ROOT/AI残量.app"
 EXT="$APP/Contents/PlugIns/AIQuotaWidget.appex"
 mkdir -p "$BUILD/ModuleCache" "$APP/Contents/MacOS" "$APP/Contents/Resources" "$EXT/Contents/MacOS"
+printf 'ビルド領域: %s\n' "$BUILD"
 export CLANG_MODULE_CACHE_PATH="$BUILD/ModuleCache"
 export SWIFTPM_MODULECACHE_OVERRIDE="$BUILD/ModuleCache"
 swift build --package-path "$ROOT" --scratch-path "$BUILD" --cache-path "$BUILD/Cache" -c release -j 2

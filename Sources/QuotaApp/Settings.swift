@@ -18,7 +18,12 @@ struct APIProjectsView: View {
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 TextField("表示名", text: $name, prompt: Text("個人開発"))
                 TextField("プロジェクトID", text: $projectID, prompt: Text("gen-lang-client-…"))
-                TextField("モデルID", text: $model, prompt: Text("AI Studioに表示される gemini-…"))
+                Picker("監視するモデル", selection: $model) {
+                    Text("すべてのモデル（自動検出）").tag("")
+                    ForEach(knownModels, id: \.self) { model in Text(model).tag(model) }
+                }
+                Text("モデルIDの入力は不要です。取得した指標からモデルを検出します。検出後は一覧から選ぶこともできます。")
+                    .font(.caption).foregroundStyle(.secondary)
                 Picker("利用枠", selection: $tier) {
                     Text("無料枠").tag("free")
                     Text("有料 Tier 1").tag("tier1")
@@ -32,7 +37,7 @@ struct APIProjectsView: View {
                                                    model: model.trimmingCharacters(in: .whitespacesAndNewlines), name: name, tier: tier))
                         error = nil; projectID = ""; model = ""; name = ""
                     } catch { self.error = error.localizedDescription }
-                }.disabled(projectID.isEmpty || model.isEmpty).buttonStyle(.borderedProminent)
+                }.disabled(projectID.isEmpty).buttonStyle(.borderedProminent)
             } header: { Text("Gemini APIを登録") }
             Section("登録済み") {
                 if store.projects.isEmpty { Text("まだ登録されていません").foregroundStyle(.secondary) }
@@ -40,7 +45,7 @@ struct APIProjectsView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(project.name.isEmpty ? "Gemini API" : project.name).fontWeight(.medium)
-                            Text(project.projectID + " / " + project.model).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(project.projectID + " / " + (project.model.isEmpty ? "全モデルを自動検出" : project.model)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         }
                         Spacer()
                         Button("登録解除", role: .destructive) { store.removeProject(project) }
@@ -57,6 +62,10 @@ struct APIProjectsView: View {
             }
         }.formStyle(.grouped).navigationTitle("APIプロジェクト")
     }
+    private var knownModels: [String] {
+        Array(Set(store.snapshot.providers.filter { $0.id.hasPrefix("api:") }.flatMap(\.windows)
+            .compactMap { $0.id.split(separator: ":").first.map(String.init) }.filter(APIProject.isValidModel))).sorted()
+    }
 }
 
 struct IntegrationSettingsView: View {
@@ -67,7 +76,7 @@ struct IntegrationSettingsView: View {
     var body: some View {
         Form {
             Section("自動取得") {
-                connection("Gemini / agy", executable: "agy")
+                connection("Antigravity / agy", executable: "agy")
                 connection("Codex / ChatGPT", executable: "codex")
                 Picker("自動更新の間隔", selection: Binding(get: { store.refreshMinutes }, set: { store.setRefreshMinutes($0) })) {
                     Text("5分").tag(5)
@@ -79,7 +88,9 @@ struct IntegrationSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Claude Code") {
-                Text("Claude Codeの公式ステータスラインから残量だけを受け取ります。連携すると ~/.claude/settings.json のstatusLineを変更します。既存の表示は引き継ぎ、解除すると元に戻せます。")
+                Text("既存のClaude Codeログインで、更新時にアカウントの残量を取得します。Claudeを使っていない間も更新できます。クライアント用の非公開APIなので、仕様変更や認証期限切れでは取得できない場合があります。")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("予備としてステータスライン連携も利用できます。有効にすると ~/.claude/settings.json のstatusLineを変更します。既存表示は維持し、解除すると元へ戻せます。")
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Claude Codeを連携する") { perform { try ClaudeSetup.install() } }

@@ -18,6 +18,11 @@ codesign --verify --deep --strict "$SOURCE"
 ditto "$SOURCE" "$DEST"
 codesign --verify --deep --strict "$DEST"
 LSREGISTER='/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
-"$LSREGISTER" -u "$SOURCE"
+if ! UNREGISTER_RESULT="$("$LSREGISTER" -u "$SOURCE" 2>&1)"; then
+  case "$UNREGISTER_RESULT" in
+    *-10814*) ;; # 既に登録解除されている作業フォルダ版には何もしない。
+    *) printf '%s\n' "$UNREGISTER_RESULT" >&2; exit 1 ;;
+  esac
+fi
 "$LSREGISTER" -f "$DEST"
 printf 'インストールしました: %s\n' "$DEST"

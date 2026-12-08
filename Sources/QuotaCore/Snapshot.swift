@@ -24,13 +24,26 @@ public struct QuotaSnapshot: Codable, Sendable {
         self.providers = providers; self.generatedAt = generatedAt
     }
     public static var emptyProviders: [ProviderSnapshot] { [
-        .init(id: "agy", name: "Gemini", subtitle: "Antigravity / agy", message: "取得待ち"),
+        .init(id: "agy", name: "Antigravity", subtitle: "agy / Geminiモデル枠", message: "取得待ち"),
         .init(id: "codex", name: "Codex", subtitle: "ChatGPT", message: "取得待ち"),
         .init(id: "claude", name: "Claude Code", subtitle: "Claude", message: "設定からClaude Codeを連携してください")
     ] }
+
+    public mutating func normalizeProviders() {
+        providers.removeAll { $0.id == "gemini" }
+        for provider in Self.emptyProviders {
+            if let index = providers.firstIndex(where: { $0.id == provider.id }) {
+                providers[index].name = provider.name
+                providers[index].subtitle = provider.subtitle
+            } else { providers.append(provider) }
+        }
+        let order = ["agy", "codex", "claude"]
+        providers.sort { (order.firstIndex(of: $0.id) ?? 4) < (order.firstIndex(of: $1.id) ?? 4) }
+    }
 }
 
 public struct APIProject: Codable, Identifiable, Equatable, Sendable {
+    public var canRegister: Bool { Self.isValidProjectID(projectID) && (model.isEmpty || Self.isValidModel(model)) }
     public var id: String
     public var projectID: String
     public var model: String

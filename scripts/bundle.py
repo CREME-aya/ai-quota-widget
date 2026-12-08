@@ -5,8 +5,8 @@ import sys
 app, extension, build = map(pathlib.Path, sys.argv[1:])
 common = {
     "CFBundleDevelopmentRegion": "ja",
-    "CFBundleShortVersionString": "1.0.1",
-    "CFBundleVersion": "2",
+    "CFBundleShortVersionString": "1.1.1",
+    "CFBundleVersion": "4",
     "LSMinimumSystemVersion": "14.0",
     "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
 }

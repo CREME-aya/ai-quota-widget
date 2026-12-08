@@ -19,6 +19,15 @@ public struct QuotaWindow: Codable, Identifiable, Equatable, Sendable {
 }
 
 public enum QuotaParser {
+    public static func claudeAccount(_ data: Data) throws -> [QuotaWindow] {
+        let root = try object(data)
+        return [("five_hour", "5時間"), ("seven_day", "週間")].compactMap { key, label in
+            guard let bucket = root[key] as? [String: Any],
+                  let used = number(bucket["utilization_precise"]) ?? number(bucket["utilization"]),
+                  (0...100).contains(used) else { return nil }
+            return QuotaWindow(id: "claude-\(key)", label: label, remainingPercent: 100 - used, resetsAt: date(bucket["resets_at"]))
+        }
+    }
     public static func agy(_ data: Data) throws -> [QuotaWindow] {
         let root = try object(data)
         let command = root["command"] as? [String: Any]

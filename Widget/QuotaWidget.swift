@@ -10,6 +10,7 @@ struct QuotaEntry: TimelineEntry {
 }
 
 struct QuotaTimelineProvider: TimelineProvider {
+    var apiOnly = false
     func placeholder(in context: Context) -> QuotaEntry { preview }
     func getSnapshot(in context: Context, completion: @escaping (QuotaEntry) -> Void) {
         if context.isPreview { completion(preview) }
@@ -21,6 +22,10 @@ struct QuotaTimelineProvider: TimelineProvider {
         }
     }
     private var preview: QuotaEntry {
+        if apiOnly {
+            return QuotaEntry(date: Date(), snapshot: .init(providers: [.init(id: "api:preview", name: "Gemini API", subtitle: "プレビュー",
+                windows: [.init(id: "preview-api", label: "gemini-4-neon · 日次", remainingPercent: 75)], updatedAt: Date())]))
+        }
         let providers = QuotaSnapshot.emptyProviders.enumerated().map { index, provider in
             var result = provider
             result.windows = [QuotaWindow(id: "preview", label: "5時間", remainingPercent: [65.0, 80.0, 42.0][index], resetsAt: Date().addingTimeInterval(7200))]
@@ -47,26 +52,29 @@ struct QuotaTimelineProvider: TimelineProvider {
 
 struct QuotaWidgetView: View {
     let entry: QuotaEntry
+    var apiOnly = false
     @Environment(\.widgetFamily) private var family
     var isLarge: Bool { family == .systemLarge }
+    var visibleProviders: [ProviderSnapshot] { entry.snapshot.providers.filter { $0.id.hasPrefix("api:") == apiOnly } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isLarge ? 10 : 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("AI残量", systemImage: "chart.bar.xaxis").font(.subheadline).fontWeight(.semibold)
+                Label(apiOnly ? "Gemini API残量" : "AI残量", systemImage: "chart.bar.xaxis").font(.subheadline).fontWeight(.semibold)
                 Spacer()
                 Text(entry.isConnected ? "残り" : "アプリを開いて更新").font(.caption2).foregroundStyle(.secondary)
             }
-            ForEach(Array(entry.snapshot.providers.prefix(isLarge ? 4 : 3))) { provider in
+            ForEach(Array(visibleProviders.prefix(4))) { provider in
                 providerRow(provider)
             }
+            if visibleProviders.isEmpty { Text("アプリでAPIプロジェクトを登録してください").font(.caption).foregroundStyle(.secondary) }
             Spacer(minLength: 0)
             HStack {
-                if entry.snapshot.providers.contains(where: \.isStale) {
+                if visibleProviders.contains(where: \.isStale) {
                     Label("古い情報を含みます", systemImage: "clock").foregroundStyle(.orange)
                 } else { Text("最終取得") }
                 Spacer()
-                if let date = entry.snapshot.providers.compactMap(\.updatedAt).min() {
+                if let date = visibleProviders.compactMap(\.updatedAt).min() {
                     Text(date, style: .time).monospacedDigit()
                 } else { Text("未取得") }
             }.font(.caption2).foregroundStyle(.secondary)
@@ -75,8 +83,20 @@ struct QuotaWidgetView: View {
         .widgetURL(URL(string: "aiquota://dashboard")!)
     }
 
-    private func providerRow(_ provider: ProviderSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    @ViewBuilder private func providerRow(_ provider: ProviderSnapshot) -> some View {
+        if !isLarge {
+            HStack(spacing: 5) {
+                Image(systemName: QuotaStyle.icon(provider.id)).foregroundStyle(QuotaStyle.color(provider.id)).accessibilityHidden(true)
+                Text(provider.name).fontWeight(.medium).lineLimit(1)
+                Spacer(minLength: 2)
+                if let quota = provider.primary {
+                    Text(quota.label).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                    RemainingBar(value: quota.remainingPercent, color: QuotaStyle.color(provider.id)).frame(width: 28)
+                    Text(QuotaStyle.percent(quota.remainingPercent)).monospacedDigit().frame(minWidth: 28, alignment: .trailing)
+                } else { Text("未取得").foregroundStyle(.secondary) }
+            }.font(.caption).accessibilityElement(children: .combine)
+        } else {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Image(systemName: QuotaStyle.icon(provider.id)).foregroundStyle(QuotaStyle.color(provider.id)).accessibilityHidden(true)
                 Text(provider.name).fontWeight(.medium).lineLimit(1)
@@ -94,7 +114,7 @@ struct QuotaWidgetView: View {
                 } else { Text("未取得").foregroundStyle(.secondary) }
             }.font(.caption)
             if isLarge, !provider.windows.isEmpty {
-                ForEach(Array(provider.windows.prefix(provider.id.hasPrefix("api:") ? 1 : 2))) { quota in
+                ForEach(provider.id.hasPrefix("api:") ? provider.primary.map { [$0] } ?? [] : Array(provider.windows.prefix(2))) { quota in
                     QuotaWindowRow(window: quota, color: QuotaStyle.color(provider.id), compact: true)
                 }
             } else if let quota = provider.primary {
@@ -104,10 +124,11 @@ struct QuotaWidgetView: View {
                 Text(provider.message ?? "アプリで連携を確認").font(.caption2).foregroundStyle(.secondary).lineLimit(2)
             }
         }.accessibilityElement(children: .combine)
+        }
     }
 }
 
-@main struct AIQuotaWidget: Widget {
+struct AIQuotaWidget: Widget {
     let kind = "AIQuotaWidget"
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: QuotaTimelineProvider()) { QuotaWidgetView(entry: $0) }
@@ -115,4 +136,17 @@ struct QuotaWidgetView: View {
             .description("Gemini、Codex、Claude CodeとGemini APIの残量を確認します。")
             .supportedFamilies([.systemMedium, .systemLarge])
     }
+}
+
+struct GeminiAPIQuotaWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "GeminiAPIQuotaWidget", provider: QuotaTimelineProvider(apiOnly: true)) { QuotaWidgetView(entry: $0, apiOnly: true) }
+            .configurationDisplayName("Gemini API残量")
+            .description("Google AI StudioのAPIプロジェクトの残量を表示します。")
+            .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+@main struct AIQuotaWidgets: WidgetBundle {
+    var body: some Widget { AIQuotaWidget(); GeminiAPIQuotaWidget() }
 }

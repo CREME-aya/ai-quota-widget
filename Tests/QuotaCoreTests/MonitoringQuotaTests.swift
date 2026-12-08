@@ -35,4 +35,14 @@ final class MonitoringQuotaTests: XCTestCase {
             .replacingOccurrences(of: "2026-12-08T09:01:00Z", with: "2026-12-08T08:01:00Z")
         XCTAssertTrue(try MonitoringQuota.daily(usage: fixture(crossing), limits: fixture(limit), model: "gemini-test", now: now).isEmpty)
     }
+    func testEmptyModelAutomaticallyDiscoversMatchingModelQuotas() throws {
+        let windows = try MonitoringQuota.daily(usage: fixture(usage), limits: fixture(limit), model: "", now: now)
+        XCTAssertEqual(windows.count, 1)
+        XCTAssertEqual(windows.first?.remainingPercent, 75)
+        XCTAssertTrue(windows.first?.label.contains("gemini-test") == true)
+    }
+    func testProjectCanBeRegisteredWithoutKnowingModelID() {
+        XCTAssertTrue(APIProject(projectID: "sample-project", model: "", name: "My API").canRegister)
+        XCTAssertFalse(APIProject(projectID: "../bad", model: "", name: "My API").canRegister)
+    }
 }

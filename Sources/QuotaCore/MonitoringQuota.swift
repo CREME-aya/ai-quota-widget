@@ -8,6 +8,19 @@ public enum MonitoringQuota {
     }
 
     public static func daily(usage: Data, limits: Data, model: String, now: Date = Date()) throws -> [QuotaWindow] {
+        if model.isEmpty {
+            let series = try QuotaParser.object(limits)["timeSeries"] as? [[String: Any]] ?? []
+            let models = Set(series.compactMap { item -> String? in
+                let metric = item["metric"] as? [String: Any]
+                return (metric?["labels"] as? [String: String])?["model"]
+            }).filter(APIProject.isValidModel).sorted()
+            return try models.flatMap { selected in
+                try daily(usage: usage, limits: limits, model: selected, now: now).map { window in
+                    QuotaWindow(id: window.id, label: selected + " · 日次", remainingPercent: window.remainingPercent,
+                                resetsAt: window.resetsAt, used: window.used, limit: window.limit)
+                }
+            }
+        }
         let day = pacificDay(containing: now)
         let usageSeries = try QuotaParser.object(usage)["timeSeries"] as? [[String: Any]] ?? []
         let limitSeries = try QuotaParser.object(limits)["timeSeries"] as? [[String: Any]] ?? []

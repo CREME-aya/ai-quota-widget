@@ -3,13 +3,14 @@ import QuotaCore
 
 enum QuotaStyle {
     static func color(_ id: String) -> Color {
-        if id == "agy" || id.hasPrefix("api:") { return .blue }
+        if id == "agy" { return .purple }
+        if id.hasPrefix("api:") { return .blue }
         if id == "codex" { return .green }
         return .orange
     }
     static func icon(_ id: String) -> String {
         if id.hasPrefix("api:") { return "curlybraces" }
-        return id == "agy" ? "sparkles" : id == "codex" ? "terminal" : "asterisk"
+        return id == "agy" ? "a.circle" : id == "codex" ? "terminal" : "asterisk"
     }
     static func percent(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0))) + "%" }
 }

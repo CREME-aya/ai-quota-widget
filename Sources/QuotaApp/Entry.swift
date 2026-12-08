@@ -8,7 +8,7 @@ import QuotaCore
         if CommandLine.arguments.contains("--claude-status") { exit(await ClaudeBridge.receive()) }
         if CommandLine.arguments.contains("--fetch") {
             var providers: [ProviderSnapshot] = []
-            for id in ["agy", "codex"] {
+            for id in ["agy", "codex", "claude"] {
                 do {
                     let windows = try await Providers.fetch(id)
                     providers.append(.init(id: id, name: id, subtitle: "実測", windows: windows, updatedAt: Date()))
@@ -22,6 +22,11 @@ import QuotaCore
             let store = QuotaStore()
             await store.refresh()
             do { FileHandle.standardOutput.write(try JSONEncoder().encode(store.snapshot)) }
+            catch { FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--repair-claude") {
+            do { print(try ClaudeSetup.install()) }
             catch { FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(1) }
             return
         }
@@ -41,7 +46,7 @@ struct QuotaApplication: App {
         .defaultSize(width: 920, height: 700)
         .commands { CommandGroup(replacing: .newItem) {} }
         MenuBarExtra("AI残量", systemImage: "chart.bar.xaxis") {
-            ForEach(store.snapshot.providers.prefix(3)) { provider in
+            ForEach(store.snapshot.providers.filter { !$0.id.hasPrefix("api:") }) { provider in
                 Text(menuLabel(provider))
             }
             Divider()

@@ -12,7 +12,8 @@ enum CLIPaths {
 
 enum Providers {
     static func fetch(_ id: String) async throws -> [QuotaWindow] {
-        try await Task.detached(priority: .utility) {
+        if id == "claude" { return try await ClaudeAccountProvider.fetch() }
+        return try await Task.detached(priority: .utility) {
             guard let path = CLIPaths.find(id) else { throw QuotaError.message("\(id) CLIが見つかりません") }
             if id == "agy" {
                 let output = try ProcessRunner.run(executable: path, arguments: ["usage", "--json"])
@@ -56,8 +57,10 @@ enum GoogleQuotaProvider {
         repeat {
             var url = URLComponents(string: "https://monitoring.googleapis.com/v3/projects/\(project.projectID)/timeSeries")!
             let formatter = ISO8601DateFormatter()
+            var filter = "metric.type = \"generativelanguage.googleapis.com/quota/\(metric)\""
+            if !project.model.isEmpty { filter += " AND metric.labels.model = \"\(project.model)\"" }
             var query = [
-                URLQueryItem(name: "filter", value: "metric.type = \"generativelanguage.googleapis.com/quota/\(metric)\" AND metric.labels.model = \"\(project.model)\""),
+                URLQueryItem(name: "filter", value: filter),
                 URLQueryItem(name: "interval.startTime", value: formatter.string(from: start)),
                 URLQueryItem(name: "interval.endTime", value: formatter.string(from: end)),
                 URLQueryItem(name: "pageSize", value: "1000")
