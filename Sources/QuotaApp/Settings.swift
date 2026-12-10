@@ -88,7 +88,7 @@ struct IntegrationSettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Claude Code") {
-                Text("既存のClaude Codeログインで、更新時にアカウントの残量を取得します。Claudeを使っていない間も更新できます。クライアント用の非公開APIなので、仕様変更や認証期限切れでは取得できない場合があります。")
+                Text("既存のClaude Codeログインで、更新時にアカウントの残量を取得します。Claudeを使っていない間も取得できます。期限直前や認証エラー時はClaude Code CLIを一時起動して認証を更新します。失敗後は5分間再更新を待機します。ログイン自体の失効時はClaude Codeでログインし直してください。使用量はクライアント用の非公開APIのため、仕様変更で取得できなくなる場合があります。")
                     .fixedSize(horizontal: false, vertical: true)
                 Text("予備としてステータスライン連携も利用できます。有効にすると ~/.claude/settings.json のstatusLineを変更します。既存表示は維持し、解除すると元へ戻せます。")
                     .fixedSize(horizontal: false, vertical: true)
